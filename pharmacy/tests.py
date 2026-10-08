@@ -102,3 +102,86 @@ class ManufacturerViewSetTestCase(TestCase):
         assert r.status_code == 204
         assert Manufacturer.objects.count() == 0
 
+
+# 3. Препараты
+class MedicineViewSetTestCase(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(baker.make(User, is_superuser=True))
+
+    def test_get_list(self):
+        baker.make(Medicine, _quantity=3)
+        r = self.client.get("/api/medicines/")
+        assert r.status_code == 200
+        assert len(r.json()["results"]) == 3
+
+    def test_create(self):
+        activate_totp(self.client)
+        cat = baker.make(Category)
+        man = baker.make(Manufacturer)
+        r = self.client.post(
+            "/api/medicines/",
+            {"name": "Аспирин", "category": cat.id, "manufacturer": man.id},
+        )
+        assert r.status_code == 201
+        assert Medicine.objects.count() == 1
+
+    def test_update(self):
+        activate_totp(self.client)
+        cat = baker.make(Category)
+        man = baker.make(Manufacturer)
+        med = baker.make(Medicine, name="Старое", category=cat)
+        r = self.client.put(
+            f"/api/medicines/{med.id}/",
+            {"name": "Обновленное", "category": cat.id, "manufacturer": man.id},
+        )
+        assert r.status_code == 200
+        med.refresh_from_db()
+        assert med.name == "Обновленное"
+
+    def test_delete(self):
+        activate_totp(self.client)
+        med = baker.make(Medicine)
+        r = self.client.delete(f"/api/medicines/{med.id}/")
+        assert r.status_code == 204
+        assert Medicine.objects.count() == 0
+
+
+# 4. Филиалы
+class PharmacyBranchViewSetTestCase(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(baker.make(User, is_superuser=True))
+
+    def test_get_list(self):
+        baker.make(PharmacyBranch, _quantity=2)
+        r = self.client.get("/api/branches/")
+        assert r.status_code == 200
+        assert len(r.json()["results"]) == 2
+
+    def test_create(self):
+        activate_totp(self.client)
+        r = self.client.post(
+            "/api/branches/", {"name": "Аптека №1", "address": "ул. Ленина, 10"}
+        )
+        assert r.status_code == 201
+        assert PharmacyBranch.objects.count() == 1
+
+    def test_update(self):
+        activate_totp(self.client)
+        branch = baker.make(PharmacyBranch, name="Старая", address="Старый")
+        r = self.client.put(
+            f"/api/branches/{branch.id}/", {"name": "Новая", "address": "Новый"}
+        )
+        assert r.status_code == 200
+        branch.refresh_from_db()
+        assert branch.name == "Новая"
+        assert branch.address == "Новый"
+
+    def test_delete(self):
+        activate_totp(self.client)
+        branch = baker.make(PharmacyBranch)
+        r = self.client.delete(f"/api/branches/{branch.id}/")
+        assert r.status_code == 204
+        assert PharmacyBranch.objects.count() == 0
+
