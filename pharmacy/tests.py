@@ -185,3 +185,156 @@ class PharmacyBranchViewSetTestCase(TestCase):
         assert r.status_code == 204
         assert PharmacyBranch.objects.count() == 0
 
+
+# 7. Склад
+class StockViewSetTestCase(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(baker.make(User, is_superuser=True))
+
+    def test_get_list(self):
+        baker.make(Stock, _quantity=2)
+        r = self.client.get("/api/stocks/")
+        assert r.status_code == 200
+        assert len(r.json()["results"]) == 2
+
+    def test_create(self):
+        activate_totp(self.client)
+        med = baker.make(Medicine)
+        branch = baker.make(PharmacyBranch)
+        r = self.client.post(
+            "/api/stocks/",
+            {
+                "medicine": med.id,
+                "pharmacy_branch": branch.id,
+                "quantity": 50,
+                "price": "250.00",
+            },
+        )
+        assert r.status_code == 201
+        assert Stock.objects.count() == 1
+
+    def test_update_and_totp(self):
+        stock = baker.make(Stock, quantity=10, price="100.00")
+        url = f"/api/stocks/{stock.id}/"
+        payload = {"quantity": 100, "price": "300.00"}
+
+        assert self.client.patch(url, payload, format="json").status_code == 403
+
+        r_qr = self.client.post("/api/profile/refresh-totp/")
+        assert r_qr.status_code == 200
+        totp = pyotp.parse_uri(r_qr.json()["url"])
+
+        r_bad = self.client.post("/api/profile/validate-totp/", {"key": "wrong"})
+        assert r_bad.json()["status"] == "restricted"
+
+        r_ok = self.client.post("/api/profile/validate-totp/", {"key": totp.now()})
+        assert r_ok.json()["status"] == "ok"
+
+        me = self.client.get("/api/profile/me/").json()
+        assert me["totp_activated"] is True
+
+        r_upd = self.client.patch(url, payload, format="json")
+        assert r_upd.status_code == 200
+        stock.refresh_from_db()
+        assert stock.quantity == 100
+        assert str(stock.price) == "300.00"
+
+        session = self.client.session
+        session["totp_timeout"] = time.time() - 10
+        session.save()
+        assert self.client.patch(url, {"quantity": 5}, format="json").status_code == 403
+
+    def test_delete(self):
+        activate_totp(self.client)
+        stock = baker.make(Stock)
+        r = self.client.delete(f"/api/stocks/{stock.id}/")
+        assert r.status_code == 204
+        assert Stock.objects.count() == 0
+
+
+# 8. Чеки
+class SaleViewSetTestCase(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(baker.make(User, is_superuser=True))
+
+    def test_get_list(self):
+        baker.make(Sale, _quantity=2)
+        r = self.client.get("/api/sales/")
+        assert r.status_code == 200
+        assert len(r.json()["results"]) == 2
+
+    def test_create(self):
+        activate_totp(self.client)
+        user = baker.make(User)
+        branch = baker.make(PharmacyBranch)
+        r = self.client.post("/api/sales/", {"user": user.id, "pharmacy_branch": branch.id})
+        assert r.status_code == 201
+        assert Sale.objects.count() == 1
+
+    def test_update(self):
+        activate_totp(self.client)
+        sale = baker.make(Sale)
+        user = baker.make(User)
+        branch = baker.make(PharmacyBranch)
+        r = self.client.put(
+            f"/api/sales/{sale.id}/", {"user": user.id, "pharmacy_branch": branch.id}
+        )
+        assert r.status_code == 200
+        sale.refresh_from_db()
+        assert sale.user == user
+        assert sale.pharmacy_branch == branch
+
+    def test_delete(self):
+        activate_totp(self.client)
+        sale = baker.make(Sale)
+        r = self.client.delete(f"/api/sales/{sale.id}/")
+        assert r.status_code == 204
+        assert Sale.objects.count() == 0
+
+
+# 9. Позиции чеков
+class SaleItemViewSetTestCase(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(baker.make(User, is_superuser=True))
+
+    def test_get_list(self):
+        baker.make(SaleItem, _quantity=2)
+        r = self.client.get("/api/sale-items/")
+        assert r.status_code == 200
+        assert len(r.json()["results"]) == 2
+
+    def test_create(self):
+        activate_totp(self.client)
+        sale = baker.make(Sale)
+        med = baker.make(Medicine)
+        r = self.client.post(
+            "/api/sale-items/",
+            {"sale": sale.id, "medicine": med.id, "quantity": 5, "price": "99.90"},
+        )
+        assert r.status_code == 201
+        assert SaleItem.objects.count() == 1
+
+    def test_update(self):
+        activate_totp(self.client)
+        item = baker.make(SaleItem, quantity=1, price="10.00")
+        sale = baker.make(Sale)
+        med = baker.make(Medicine)
+        r = self.client.put(
+            f"/api/sale-items/{item.id}/",
+            {"sale": sale.id, "medicine": med.id, "quantity": 10, "price": "55.00"},
+        )
+        assert r.status_code == 200
+        item.refresh_from_db()
+        assert item.quantity == 10
+        assert str(item.price) == "55.00"
+
+    def test_delete(self):
+        activate_totp(self.client)
+        item = baker.make(SaleItem)
+        r = self.client.delete(f"/api/sale-items/{item.id}/")
+        assert r.status_code == 204
+        assert SaleItem.objects.count() == 0
+
