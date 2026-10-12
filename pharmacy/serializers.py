@@ -5,6 +5,7 @@ from pharmacy.models import (
     Manufacturer,
     Medicine,
     PharmacyBranch,
+    Profile,
     Sale,
     SaleItem,
     Stock,
@@ -33,6 +34,33 @@ class MedicineSerializer(serializers.ModelSerializer):
     class Meta:
         model = Medicine
         fields = "__all__"
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    username = serializers.SerializerMethodField()
+    email = serializers.SerializerMethodField()
+    date_joined = serializers.SerializerMethodField()
+    branch_name = serializers.SerializerMethodField()
+    branch_address = serializers.SerializerMethodField()
+
+    def get_username(self, obj):
+        return obj.user.username if obj.user else ""
+
+    def get_email(self, obj):
+        return obj.user.email if obj.user else ""
+
+    def get_date_joined(self, obj):
+        return obj.user.date_joined if obj.user else None
+
+    def get_branch_name(self, obj):
+        return obj.pharmacy_branch.name if obj.pharmacy_branch else ""
+
+    def get_branch_address(self, obj):
+        return obj.pharmacy_branch.address if obj.pharmacy_branch else ""
+
+    class Meta:
+        model = Profile
+        exclude = ["totp_key"]
 
 
 class StockSerializer(serializers.ModelSerializer):

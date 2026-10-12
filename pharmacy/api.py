@@ -1,8 +1,8 @@
 from rest_framework import mixins
 from rest_framework.viewsets import GenericViewSet
 
-from pharmacy.models import Category, Manufacturer, Medicine, PharmacyBranch, Sale, SaleItem, Stock
-from pharmacy.serializers import CategorySerializer, ManufacturerSerializer, MedicineSerializer, PharmacyBranchSerializer, SaleItemSerializer, SaleSerializer, StockSerializer
+from pharmacy.models import Category, Manufacturer, Medicine, PharmacyBranch, Profile, Sale, SaleItem, Stock
+from pharmacy.serializers import CategorySerializer, ManufacturerSerializer, MedicineSerializer, PharmacyBranchSerializer, ProfileSerializer, SaleItemSerializer, SaleSerializer, StockSerializer
 
 class CategoryViewSet(
     mixins.ListModelMixin,
@@ -80,3 +80,14 @@ class SaleItemViewSet(
 ):
     queryset = SaleItem.objects.all()
     serializer_class = SaleItemSerializer
+
+class ProfileViewSet(
+    mixins.ListModelMixin,
+    mixins.CreateModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
+    GenericViewSet,
+):
+    queryset = Profile.objects.all()
+    serializer_class = ProfileSerializer

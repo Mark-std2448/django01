@@ -4,6 +4,7 @@ from pharmacy.models import (
     Medicine,
     Manufacturer,
     PharmacyBranch,
+    Profile,
     Stock,
     Sale,
     SaleItem,
@@ -12,12 +13,12 @@ from pharmacy.models import (
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ("id", "name")
+    list_display = ("id", "name", "picture")
 
 
 @admin.register(Medicine)
 class MedicineAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "category", "manufacturer")
+    list_display = ("id", "name", "category", "manufacturer", "picture")
 
 
 @admin.register(Manufacturer)
@@ -28,6 +29,14 @@ class ManufacturerAdmin(admin.ModelAdmin):
 @admin.register(PharmacyBranch)
 class PharmacyBranchAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "address")
+
+
+@admin.register(Profile)
+class ProfileAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "role", "pharmacy_branch", "phone")
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(Stock)
