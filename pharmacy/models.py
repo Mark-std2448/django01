@@ -38,6 +38,7 @@ def create_user_profile(sender, instance, created, **kwargs):
 
 class Category(models.Model):
     name = models.TextField("Название")
+    picture = models.ImageField("Изображение", null=True, blank=True, upload_to="categories")
 
     class Meta:
         verbose_name = "Категория"
@@ -63,6 +64,7 @@ class Medicine(models.Model):
     name = models.TextField("Название препарата")
     category = models.ForeignKey("Category", on_delete=models.CASCADE, null=True, verbose_name="Категория")
     manufacturer = models.ForeignKey("Manufacturer", on_delete=models.CASCADE, null=True, verbose_name="Производитель")
+    picture = models.ImageField("Изображение", null=True, blank=True, upload_to="medicines")
 
     class Meta:
         verbose_name = "Препарат"
