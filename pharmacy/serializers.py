@@ -31,6 +31,15 @@ class PharmacyBranchSerializer(serializers.ModelSerializer):
 
 
 class MedicineSerializer(serializers.ModelSerializer):
+    category_name = serializers.SerializerMethodField()
+    manufacturer_name = serializers.SerializerMethodField()
+
+    def get_category_name(self, obj):
+        return obj.category.name if obj.category else ""
+
+    def get_manufacturer_name(self, obj):
+        return obj.manufacturer.name if obj.manufacturer else ""
+
     class Meta:
         model = Medicine
         fields = "__all__"
