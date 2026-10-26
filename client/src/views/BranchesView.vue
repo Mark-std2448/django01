@@ -1,0 +1,315 @@
+<script setup>
+import { ref, computed, onBeforeMount, watch } from 'vue'
+import axios from 'axios'
+import { storeToRefs } from 'pinia'
+import useProfileStore from '@/stores/profileStore'
+
+const { isSuperuser } = storeToRefs(useProfileStore())
+
+const filters = ref({ name: '', address: '' })
+const page = ref(1)
+const total = ref(0)
+const pagesCount = computed(() => Math.ceil(total.value / 12))
+const stats = ref(null)
+
+const branches = ref([])
+const itemToAdd = ref({ name: '', address: '' })
+const itemToEdit = ref({})
+
+const addPhotosRef = ref(null)
+const addPhotoPreviews = ref([])
+const albumPhotosRef = ref(null)
+const activeBranchId = ref(null)
+const activePhotoIndex = ref(0)
+
+const activeBranch = computed(
+  () => branches.value.find(b => b.id === activeBranchId.value) || null
+)
+const activePhotos = computed(() => activeBranch.value?.photos || [])
+const activePhoto = computed(() => activePhotos.value[activePhotoIndex.value] || null)
+
+function getParams(targetPage) {
+  const params = { page: targetPage }
+  if (filters.value.name.trim()) params.name = filters.value.name.trim()
+  if (filters.value.address.trim()) params.address = filters.value.address.trim()
+  return params
+}
+
+function resetFilters() {
+  filters.value = { name: '', address: '' }
+}
+
+function onAddPhotosChange() {
+  const files = Array.from(addPhotosRef.value?.files || [])
+  addPhotoPreviews.value = files.map(f => URL.createObjectURL(f))
+}
+
+function openAlbum(branch, index = 0) {
+  activeBranchId.value = branch.id
+  activePhotoIndex.value = index
+  if (albumPhotosRef.value) albumPhotosRef.value.value = ''
+}
+
+function prevPhoto() {
+  if (!activePhotos.value.length) return
+  activePhotoIndex.value =
+    (activePhotoIndex.value - 1 + activePhotos.value.length) % activePhotos.value.length
+}
+
+function nextPhoto() {
+  if (!activePhotos.value.length) return
+  activePhotoIndex.value = (activePhotoIndex.value + 1) % activePhotos.value.length
+}
+
+async function uploadBranchPhotos(branchId, files) {
+  for (const file of files) {
+    const formData = new FormData()
+    formData.set('pharmacy_branch', branchId)
+    formData.append('picture', file)
+    await axios.post('/api/branch-photos/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  }
+}
+
+async function fetchItems(newPage = page.value) {
+  page.value = newPage
+  try {
+    const params = getParams(newPage)
+    const [list, summary] = await Promise.all([
+      axios.get('/api/branches/', { params }),
+      axios.get('/api/branches/stats/', { params }),
+    ])
+    branches.value = list.data.results
+    total.value = list.data.count
+    stats.value = summary.data
+    if (activePhotoIndex.value >= activePhotos.value.length) {
+      activePhotoIndex.value = Math.max(0, activePhotos.value.length - 1)
+    }
+  } finally {
+  }
+}
+
+async function onAdd() {
+  try {
+    const res = await axios.post('/api/branches/', { ...itemToAdd.value })
+    const files = Array.from(addPhotosRef.value?.files || [])
+    if (files.length) {
+      await uploadBranchPhotos(res.data.id, files)
+    }
+  } catch (err) {
+    if (err.response?.status === 403) {
+      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      return
+    }
+    throw err
+  }
+  itemToAdd.value = { name: '', address: '' }
+  if (addPhotosRef.value) addPhotosRef.value.value = ''
+  addPhotoPreviews.value = []
+  document.getElementById('closeAddBranchModal')?.click()
+  await fetchItems(1)
+}
+
+async function onAddAlbumPhotos() {
+  if (!activeBranch.value) return
+  const files = Array.from(albumPhotosRef.value?.files || [])
+  if (!files.length) return
+  try {
+    await uploadBranchPhotos(activeBranch.value.id, files)
+  } catch (err) {
+    if (err.response?.status === 403) {
+      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      return
+    }
+    throw err
+  }
+  if (albumPhotosRef.value) albumPhotosRef.value.value = ''
+  await fetchItems()
+}
+
+async function onRemovePhoto(photoId) {
+  try {
+    await axios.delete(`/api/branch-photos/${photoId}/`)
+  } catch (err) {
+    if (err.response?.status === 403) {
+      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      return
+    }
+    throw err
+  }
+  await fetchItems()
+}
+
+function onEdit(item) {
+  itemToEdit.value = { id: item.id, name: item.name, address: item.address }
+}
+
+async function onUpdate() {
+  try {
+    await axios.put(`/api/branches/${itemToEdit.value.id}/`, { ...itemToEdit.value })
+  } catch (err) {
+    if (err.response?.status === 403) {
+      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      return
+    }
+    throw err
+  }
+  document.getElementById('closeEditBranchModal')?.click()
+  await fetchItems()
+}
+
+async function onRemove(item) {
+  try {
+    await axios.delete(`/api/branches/${item.id}/`)
+  } catch (err) {
+    if (err.response?.status === 403) {
+      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      return
+    }
+    throw err
+  }
+  if (branches.value.length === 1 && page.value > 1) page.value--
+  await fetchItems()
+}
+
+onBeforeMount(() => fetchItems(1))
+watch(filters, () => fetchItems(1), { deep: true })
+</script>
+
+<template>
+  <div>
+    <div class="section-head">
+      <h1 class="section-title">Филиалы</h1>
+      <button
+        v-if="isSuperuser"
+        class="btn btn-primary btn-sm"
+        data-bs-toggle="modal"
+        data-bs-target="#addBranchModal"
+      >
+        + Добавить филиал
+      </button>
+    </div>
+
+    <div v-if="!branches.length" class="card shadow-sm p-4 text-center text-muted">
+      Филиалы не найдены.
+    </div>
+
+    <div v-else class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+      <div v-for="b in branches" :key="b.id" class="col">
+        <div class="card shadow-sm h-100 overflow-hidden">
+          <img
+            v-if="b.photos?.length"
+            :src="b.photos[0].picture"
+            class="photo-cover"
+            alt="Фото филиала"
+            @click="openAlbum(b, 0)"
+            data-bs-toggle="modal"
+            data-bs-target="#branchAlbumModal"
+          />
+          <div v-else class="photo-empty">Нет фотографий</div>
+          <div class="card-body d-flex flex-column">
+            <div>{{ b.name || `Филиал #${b.id}` }}</div>
+            <div class="text-muted small mb-3">{{ b.address }}</div>
+            <div class="mt-auto d-flex justify-content-between align-items-center">
+              <button
+                class="btn btn-outline-secondary btn-sm"
+                @click="openAlbum(b, 0)"
+                data-bs-toggle="modal"
+                data-bs-target="#branchAlbumModal"
+              >
+                Альбом ({{ b.photos?.length || 0 }})
+              </button>
+              <div v-if="isSuperuser" class="btn-group btn-group-sm">
+                <button
+                  class="btn btn-outline-primary"
+                  title="Изменить"
+                  @click="onEdit(b)"
+                  data-bs-toggle="modal"
+                  data-bs-target="#editBranchModal"
+                >
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button class="btn btn-outline-danger" title="Удалить" @click="onRemove(b)">
+                  <i class="bi bi-x"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="isSuperuser" class="modal fade" id="addBranchModal" tabindex="-1">
+      <div class="modal-dialog">
+        <form class="modal-content" @submit.prevent="onAdd">
+          <div class="modal-header">
+            <h5 class="modal-title">Новый филиал</h5>
+            <button id="closeAddBranchModal" type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label">Название</label>
+              <input v-model="itemToAdd.name" class="form-control" placeholder="Аптека №1" />
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Адрес</label>
+              <input v-model="itemToAdd.address" class="form-control" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Фотографии (альбом)</label>
+              <input
+                ref="addPhotosRef"
+                type="file"
+                accept="image/*"
+                multiple
+                class="form-control"
+                @change="onAddPhotosChange"
+              />
+            </div>
+            <div v-if="addPhotoPreviews.length" class="d-flex flex-wrap gap-2">
+              <img
+                v-for="(src, idx) in addPhotoPreviews"
+                :key="idx"
+                :src="src"
+                class="img-thumbnail"
+                style="width: 72px; height: 54px; object-fit: cover"
+                alt="Превью"
+              />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+            <button type="submit" class="btn btn-primary">Добавить</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div v-if="isSuperuser" class="modal fade" id="editBranchModal" tabindex="-1">
+      <div class="modal-dialog">
+        <form class="modal-content" @submit.prevent="onUpdate">
+          <div class="modal-header">
+            <h5 class="modal-title">Редактирование филиала</h5>
+            <button id="closeEditBranchModal" type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label">Название</label>
+              <input v-model="itemToEdit.name" class="form-control" />
+            </div>
+            <div>
+              <label class="form-label">Адрес</label>
+              <input v-model="itemToEdit.address" class="form-control" required />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  </div>
+</template>
