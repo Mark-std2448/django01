@@ -73,6 +73,19 @@ class ProfileSerializer(serializers.ModelSerializer):
 
 
 class StockSerializer(serializers.ModelSerializer):
+    medicine_name = serializers.SerializerMethodField()
+    branch_name = serializers.SerializerMethodField()
+    branch_address = serializers.SerializerMethodField()
+
+    def get_medicine_name(self, obj):
+        return obj.medicine.name if obj.medicine else ""
+
+    def get_branch_name(self, obj):
+        return obj.pharmacy_branch.name if obj.pharmacy_branch else ""
+
+    def get_branch_address(self, obj):
+        return obj.pharmacy_branch.address if obj.pharmacy_branch else ""
+
     class Meta:
         model = Stock
         fields = "__all__"
