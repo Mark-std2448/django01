@@ -92,12 +92,42 @@ class StockSerializer(serializers.ModelSerializer):
 
 
 class SaleItemSerializer(serializers.ModelSerializer):
+    medicine_name = serializers.SerializerMethodField()
+
+    def get_medicine_name(self, obj):
+        return obj.medicine.name if obj.medicine else ""
+
     class Meta:
         model = SaleItem
         fields = "__all__"
 
 
 class SaleSerializer(serializers.ModelSerializer):
+    sale_items = SaleItemSerializer(source="items", many=True, read_only=True)
+    username = serializers.SerializerMethodField()
+    branch_name = serializers.SerializerMethodField()
+    branch_address = serializers.SerializerMethodField()
+    total_price = serializers.SerializerMethodField()
+
+    def get_username(self, obj):
+        return obj.user.username if obj.user else ""
+
+    def get_branch_name(self, obj):
+        return obj.pharmacy_branch.name if obj.pharmacy_branch else ""
+
+    def get_branch_address(self, obj):
+        return obj.pharmacy_branch.address if obj.pharmacy_branch else ""
+
+    def get_total_price(self, obj):
+        return sum(item.quantity * item.price for item in obj.items.all())
+
+    def create(self, validated_data):
+        if "request" in self.context:
+            request = self.context["request"]
+            if not request.user.is_superuser or not validated_data.get("user"):
+                validated_data["user"] = request.user
+        return super().create(validated_data)
+
     class Meta:
         model = Sale
         fields = "__all__"
