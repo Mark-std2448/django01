@@ -5,7 +5,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from pharmacy.api import (
-    CategoryViewSet, ManufacturerViewSet, MedicineViewSet, PharmacyBranchViewSet, ProfileViewSet, SaleItemViewSet, SaleViewSet, StockViewSet
+    BranchPhotoViewSet, CategoryViewSet, ManufacturerViewSet, MedicineViewSet, PharmacyBranchViewSet, ProfileViewSet, SaleItemViewSet, SaleViewSet, StockViewSet
 )
 from pharmacy.views import ShowMedicinesView
 
@@ -18,6 +18,7 @@ router.register("stocks", StockViewSet, basename="stocks")
 router.register("sales", SaleViewSet, basename="sales")
 router.register("sale-items", SaleItemViewSet, basename="sale-items")
 router.register("profiles", ProfileViewSet, basename="profiles")
+router.register("branch-photos", BranchPhotoViewSet, basename="branch-photos")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

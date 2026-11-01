@@ -311,5 +311,90 @@ watch(filters, () => fetchItems(1), { deep: true })
       </div>
     </div>
 
+    <div class="modal fade" id="branchAlbumModal" tabindex="-1">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">
+              Альбом: {{ activeBranch?.name || (activeBranch ? `Филиал #${activeBranch.id}` : '') }}
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div v-if="activePhoto" class="text-center">
+              <img
+                :src="activePhoto.picture"
+                class="img-fluid rounded border mb-3"
+                style="max-height: 60vh; object-fit: contain"
+                alt="Фотография филиала"
+              />
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <button
+                  class="btn btn-outline-secondary btn-sm"
+                  :disabled="activePhotos.length < 2"
+                  @click="prevPhoto"
+                >
+                  Назад
+                </button>
+                <span class="small text-muted">
+                  {{ activePhotoIndex + 1 }} / {{ activePhotos.length }}
+                </span>
+                <div class="d-flex gap-2">
+                  <button
+                    v-if="isSuperuser"
+                    class="btn btn-outline-danger btn-sm"
+                    title="Удалить фото"
+                    @click="onRemovePhoto(activePhoto.id)"
+                  >
+                    <i class="bi bi-x"></i>
+                  </button>
+                  <button
+                    class="btn btn-outline-secondary btn-sm"
+                    :disabled="activePhotos.length < 2"
+                    @click="nextPhoto"
+                  >
+                    Вперёд
+                  </button>
+                </div>
+              </div>
+              <div class="d-flex flex-wrap justify-content-center gap-2">
+                <img
+                  v-for="(photo, idx) in activePhotos"
+                  :key="photo.id"
+                  :src="photo.picture"
+                  class="img-thumbnail"
+                  :class="{ 'border-primary border-2': idx === activePhotoIndex }"
+                  style="width: 72px; height: 54px; object-fit: cover; cursor: pointer"
+                  alt="Миниатюра"
+                  @click="activePhotoIndex = idx"
+                />
+              </div>
+            </div>
+            <div v-else class="text-center text-muted py-4">Фотографий пока нет.</div>
+
+            <form
+              v-if="isSuperuser && activeBranch"
+              class="row g-2 align-items-end border-top pt-3 mt-3"
+              @submit.prevent="onAddAlbumPhotos"
+            >
+              <div class="col-md-9">
+                <label class="form-label small text-muted mb-1">Добавить фото в альбом</label>
+                <input
+                  ref="albumPhotosRef"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  class="form-control"
+                  required
+                />
+              </div>
+              <div class="col-md-3">
+                <button class="btn btn-primary w-100">Загрузить</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>

@@ -1,5 +1,6 @@
 from django.contrib import admin
 from pharmacy.models import (
+    BranchPhoto,
     Category,
     Medicine,
     Manufacturer,
@@ -29,6 +30,11 @@ class ManufacturerAdmin(admin.ModelAdmin):
 @admin.register(PharmacyBranch)
 class PharmacyBranchAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "address")
+
+
+@admin.register(BranchPhoto)
+class BranchPhotoAdmin(admin.ModelAdmin):
+    list_display = ("id", "pharmacy_branch", "picture")
 
 
 @admin.register(Profile)

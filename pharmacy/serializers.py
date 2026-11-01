@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from pharmacy.models import (
+    BranchPhoto,
     Category,
     Manufacturer,
     Medicine,
@@ -24,7 +25,15 @@ class ManufacturerSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class BranchPhotoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BranchPhoto
+        fields = "__all__"
+
+
 class PharmacyBranchSerializer(serializers.ModelSerializer):
+    photos = BranchPhotoSerializer(many=True, read_only=True)
+
     class Meta:
         model = PharmacyBranch
         fields = "__all__"

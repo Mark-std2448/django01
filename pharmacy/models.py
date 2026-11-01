@@ -86,6 +86,23 @@ class PharmacyBranch(models.Model):
         return f"{self.name} ({self.address})" if self.name else self.address
 
 
+class BranchPhoto(models.Model):
+    pharmacy_branch = models.ForeignKey(
+        "PharmacyBranch",
+        on_delete=models.CASCADE,
+        related_name="photos",
+        verbose_name="Филиал аптеки",
+    )
+    picture = models.ImageField("Фотография", upload_to="branches")
+
+    class Meta:
+        verbose_name = "Фотография филиала"
+        verbose_name_plural = "Фотографии филиалов"
+
+    def __str__(self) -> str:
+        return f"Фото #{self.id} ({self.pharmacy_branch})"
+
+
 class Stock(models.Model):
     medicine = models.ForeignKey("Medicine", on_delete=models.CASCADE, null=True, verbose_name="Препарат")
     pharmacy_branch = models.ForeignKey("PharmacyBranch", on_delete=models.CASCADE, null=True, verbose_name="Филиал аптеки")
