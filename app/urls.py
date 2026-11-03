@@ -5,11 +5,12 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from pharmacy.api import (
-    BranchPhotoViewSet, CategoryViewSet, ManufacturerViewSet, MedicineViewSet, PharmacyBranchViewSet, ProfileViewSet, SaleItemViewSet, SaleViewSet, StockViewSet
+    BranchPhotoViewSet, CategoryViewSet, ManufacturerViewSet, MedicineViewSet, PharmacyBranchViewSet, ProfileViewSet, SaleItemViewSet, SaleViewSet, StockViewSet, UserAuthViewSet
 )
 from pharmacy.views import ShowMedicinesView
 
 router = DefaultRouter()
+router.register("profile", UserAuthViewSet, basename="profile")
 router.register("categories", CategoryViewSet, basename="categories")
 router.register("medicines", MedicineViewSet, basename="medicines")
 router.register("manufacturers", ManufacturerViewSet, basename="manufacturers")

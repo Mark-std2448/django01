@@ -1,5 +1,10 @@
 from rest_framework import mixins
 from rest_framework.viewsets import GenericViewSet
+from django.contrib.auth import authenticate, login as django_login, logout as django_logout
+from django.contrib.auth.models import User
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
 
 from pharmacy.models import BranchPhoto, Category, Manufacturer, Medicine, PharmacyBranch, Profile, Sale, SaleItem, Stock
 from pharmacy.serializers import BranchPhotoSerializer, CategorySerializer, ManufacturerSerializer, MedicineSerializer, PharmacyBranchSerializer, ProfileSerializer, SaleItemSerializer, SaleSerializer, StockSerializer
@@ -102,3 +107,58 @@ class BranchPhotoViewSet(
 ):
     queryset = BranchPhoto.objects.all()
     serializer_class = BranchPhotoSerializer
+
+class UserAuthViewSet(GenericViewSet):
+    queryset = User.objects.all()
+
+    @action(detail=False, url_path="me", methods=["GET"])
+    def get_me(self, request, *args, **kwargs):
+        data = {"is_authenticated": request.user.is_authenticated}
+        if request.user.is_authenticated:
+            profile = getattr(request.user, "profile", None)
+            data.update({
+                "username": request.user.username,
+                "id": request.user.id,
+                "role": profile.role if profile else Profile.Role.UNDEFINED,
+                "pharmacy_branch": profile.pharmacy_branch_id if profile else None,
+                "is_superuser": request.user.is_superuser,
+            })
+        return Response(data=data)
+
+    @action(detail=False, url_path="users", methods=["GET"])
+    def get_users(self, request, *args, **kwargs):
+        if not request.user.is_authenticated or not request.user.is_superuser:
+            return Response([])
+        return Response(list(User.objects.all().values("id", "username")))
+
+    @action(detail=False, url_path="logout", methods=["POST"])
+    def logout(self, request, *args, **kwargs):
+        django_logout(request)
+        return Response()
+
+    @action(detail=False, url_path="login", methods=["POST"])
+    def login(self, request, *args, **kwargs):
+        user = authenticate(
+            username=request.data.get("username", ""),
+            password=request.data.get("password", ""),
+        )
+        if user:
+            django_login(request, user)
+            return Response({"success": True}, status=200)
+        return Response({"success": False}, status=403)
+
+    @action(detail=False, url_path="register", methods=["POST"])
+    def register(self, request, *args, **kwargs):
+        username = request.data.get("username", "").strip()
+        password = request.data.get("password", "")
+        if not username:
+            raise ValidationError({"username": ["Введите логин."]})
+        if len(password) < 6:
+            raise ValidationError({"password": ["Пароль должен быть не короче 6 символов."]})
+        if User.objects.filter(username=username).exists():
+            raise ValidationError({"username": ["Логин уже занят."]})
+        user = User.objects.create_user(username=username, password=password)
+        user.profile.role = Profile.Role.CLIENT
+        user.profile.save()
+        django_login(request, user)
+        return Response({"success": True}, status=201)
