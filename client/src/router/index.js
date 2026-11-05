@@ -10,6 +10,7 @@ import SalesView from '@/views/SalesView.vue'
 import SaleItemsView from '@/views/SaleItemsView.vue'
 import LoginView from '@/views/LoginView.vue'
 import RegisterView from '@/views/RegisterView.vue'
+import ProfilesView from '@/views/ProfilesView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -25,6 +26,7 @@ const router = createRouter({
     { path: '/sale-items', name: 'sale-items', component: SaleItemsView },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
+    { path: '/profiles', name: 'profiles', component: ProfilesView },
   ],
 })
 
