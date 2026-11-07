@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from pharmacy.permissions import IsAdminOrReadOnly, PharmacistOrAdmin
 
 from pharmacy.models import BranchPhoto, Category, Manufacturer, Medicine, PharmacyBranch, Profile, Sale, SaleItem, Stock
 from pharmacy.serializers import BranchPhotoSerializer, CategorySerializer, ManufacturerSerializer, MedicineSerializer, PharmacyBranchSerializer, ProfileSerializer, SaleItemSerializer, SaleSerializer, StockSerializer
@@ -19,6 +20,7 @@ class CategoryViewSet(
 ):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 class ManufacturerViewSet(
     mixins.ListModelMixin,
@@ -30,6 +32,7 @@ class ManufacturerViewSet(
 ):
     queryset = Manufacturer.objects.all()
     serializer_class = ManufacturerSerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 class MedicineViewSet(
     mixins.ListModelMixin,
@@ -41,6 +44,7 @@ class MedicineViewSet(
 ):
     queryset = Medicine.objects.all()
     serializer_class = MedicineSerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 class PharmacyBranchViewSet(
     mixins.ListModelMixin,
@@ -52,6 +56,7 @@ class PharmacyBranchViewSet(
 ):
     queryset = PharmacyBranch.objects.all()
     serializer_class = PharmacyBranchSerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 class StockViewSet(
     mixins.ListModelMixin,
@@ -63,6 +68,12 @@ class StockViewSet(
 ):
     queryset = Stock.objects.all()
     serializer_class = StockSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+    def get_permissions(self):
+        if self.action in ("update", "partial_update"):
+            return [PharmacistOrAdmin()]
+        return super().get_permissions()
 
 class SaleViewSet(
     mixins.ListModelMixin,
@@ -74,6 +85,16 @@ class SaleViewSet(
 ):
     queryset = Sale.objects.all()
     serializer_class = SaleSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if not self.request.user.is_superuser:
+            return qs.filter(user=self.request.user)
+        user_id = self.request.query_params.get("user")
+        if user_id and user_id.isdigit():
+            qs = qs.filter(user_id=int(user_id))
+        return qs
 
 class SaleItemViewSet(
     mixins.ListModelMixin,
@@ -85,6 +106,13 @@ class SaleItemViewSet(
 ):
     queryset = SaleItem.objects.all()
     serializer_class = SaleItemSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if not self.request.user.is_superuser:
+            return qs.filter(sale__user=self.request.user)
+        return qs
 
 class ProfileViewSet(
     mixins.ListModelMixin,
@@ -96,6 +124,13 @@ class ProfileViewSet(
 ):
     queryset = Profile.objects.all()
     serializer_class = ProfileSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if not self.request.user.is_superuser:
+            return qs.filter(user=self.request.user)
+        return qs
 
 class BranchPhotoViewSet(
     mixins.ListModelMixin,
@@ -107,6 +142,7 @@ class BranchPhotoViewSet(
 ):
     queryset = BranchPhoto.objects.all()
     serializer_class = BranchPhotoSerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 class UserAuthViewSet(GenericViewSet):
     queryset = User.objects.all()
