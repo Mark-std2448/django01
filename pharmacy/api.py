@@ -52,6 +52,18 @@ class CategoryViewSet(
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        with_picture = serializers.IntegerField()
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        stats = self.get_queryset().aggregate(
+            total=Count("id"),
+            with_picture=Count("id", filter=Q(picture__isnull=False) & ~Q(picture="")),
+        )
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class ManufacturerViewSet(
@@ -67,6 +79,18 @@ class ManufacturerViewSet(
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        countries = serializers.IntegerField()
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        stats = self.get_queryset().aggregate(
+            total=Count("id"),
+            countries=Count("country", distinct=True, filter=~Q(country="")),
+        )
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class MedicineViewSet(
@@ -82,6 +106,22 @@ class MedicineViewSet(
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        categories = serializers.IntegerField()
+        manufacturers = serializers.IntegerField()
+        with_picture = serializers.IntegerField()
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        stats = self.get_queryset().aggregate(
+            total=Count("id"),
+            categories=Count("category", distinct=True),
+            manufacturers=Count("manufacturer", distinct=True),
+            with_picture=Count("id", filter=Q(picture__isnull=False) & ~Q(picture="")),
+        )
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class PharmacyBranchViewSet(
@@ -97,6 +137,18 @@ class PharmacyBranchViewSet(
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        with_photos = serializers.IntegerField()
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        stats = self.get_queryset().aggregate(
+            total=Count("id", distinct=True),
+            with_photos=Count("id", filter=Q(photos__isnull=False), distinct=True),
+        )
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class BranchPhotoViewSet(
@@ -112,6 +164,18 @@ class BranchPhotoViewSet(
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        branches = serializers.IntegerField()
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        stats = self.get_queryset().aggregate(
+            total=Count("id"),
+            branches=Count("pharmacy_branch", distinct=True),
+        )
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class ProfileViewSet(
@@ -151,6 +215,22 @@ class ProfileViewSet(
             qs = qs.filter(pharmacy_branch_id=pharmacy_branch)
         return qs
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        clients = serializers.IntegerField()
+        pharmacists = serializers.IntegerField()
+        admins = serializers.IntegerField()
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        stats = self.get_queryset().aggregate(
+            total=Count("id"),
+            clients=Count("id", filter=Q(role=Profile.Role.CLIENT)),
+            pharmacists=Count("id", filter=Q(role=Profile.Role.PHARMACIST)),
+            admins=Count("id", filter=Q(role=Profile.Role.ADMIN)),
+        )
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class StockViewSet(
@@ -171,6 +251,22 @@ class StockViewSet(
             return [PharmacistOrAdmin()()]
         return super().get_permissions()
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        total_quantity = serializers.IntegerField()
+        average_price = serializers.FloatField(allow_null=True)
+        out_of_stock = serializers.IntegerField()
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        stats = self.get_queryset().aggregate(
+            total=Count("id"),
+            total_quantity=Sum("quantity", default=0),
+            average_price=Avg("price"),
+            out_of_stock=Count("id", filter=Q(quantity__lte=0)),
+        )
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class SaleViewSet(
@@ -214,6 +310,32 @@ class SaleViewSet(
             qs = qs.filter(date__date=sale_date)
         return qs
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        total_items = serializers.IntegerField()
+        total_revenue = serializers.FloatField()
+        average_total = serializers.FloatField(allow_null=True)
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        sales = self.get_queryset()
+        total = sales.aggregate(total=Count("id"))["total"]
+        agg = SaleItem.objects.filter(sale__in=sales).aggregate(
+            total_items=Sum("quantity", default=0),
+            total_revenue=Sum(
+                F("quantity") * F("price"),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+                default=0,
+            ),
+        )
+        stats = {
+            "total": total,
+            "total_items": agg["total_items"],
+            "total_revenue": agg["total_revenue"],
+            "average_total": agg["total_revenue"] / total if total else None,
+        }
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class SaleItemViewSet(
@@ -253,6 +375,24 @@ class SaleItemViewSet(
             qs = qs.filter(price=price)
         return qs
 
+    class StatsSerializer(serializers.Serializer):
+        total = serializers.IntegerField()
+        total_quantity = serializers.IntegerField()
+        total_revenue = serializers.FloatField()
+
+    @action(detail=False, methods=["GET"], url_path="stats")
+    def get_stats(self, request, *args, **kwargs):
+        stats = self.get_queryset().aggregate(
+            total=Count("id"),
+            total_quantity=Sum("quantity", default=0),
+            total_revenue=Sum(
+                F("quantity") * F("price"),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+                default=0,
+            ),
+        )
+        serializer = self.StatsSerializer(instance=stats)
+        return Response(serializer.data)
 
 
 class UserAuthViewSet(GenericViewSet):
