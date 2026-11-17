@@ -107,6 +107,21 @@ watch(filters, () => fetchItems(1), { deep: true })
       </button>
     </div>
 
+    <div v-if="stats" class="row g-3 mb-3">
+      <div class="col-6 col-md-4 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Всего производителей</div>
+          <div class="info-box-value">{{ stats.total }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Стран</div>
+          <div class="info-box-value">{{ stats.countries }}</div>
+        </div>
+      </div>
+    </div>
+
     <div class="card shadow-sm">
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -145,6 +160,22 @@ watch(filters, () => fetchItems(1), { deep: true })
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <div v-if="pagesCount > 1" class="d-flex justify-content-between align-items-center mt-3">
+      <span class="small text-muted">Страница {{ page }} из {{ pagesCount }}</span>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" :disabled="page === 1" @click="fetchItems(page - 1)">
+          Назад
+        </button>
+        <button
+          class="btn btn-outline-secondary"
+          :disabled="page === pagesCount"
+          @click="fetchItems(page + 1)"
+        >
+          Вперёд
+        </button>
       </div>
     </div>
 
