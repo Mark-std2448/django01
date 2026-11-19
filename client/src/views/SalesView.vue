@@ -173,7 +173,74 @@ onBeforeMount(async () => {
       <h1 class="section-title">{{ isSuperuser ? 'Чеки' : 'Касса и чеки' }}</h1>
     </div>
 
-    <div class="card shadow-sm">
+    <div v-if="stats" class="row g-3 mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Чеков</div>
+          <div class="info-box-value">{{ stats.total }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Продано упаковок</div>
+          <div class="info-box-value">{{ stats.total_items }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Выручка</div>
+          <div class="info-box-value">{{ Number(stats.total_revenue).toFixed(2) }} ₽</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Средний чек</div>
+          <div class="info-box-value">
+            {{ stats.average_total === null ? '—' : Number(stats.average_total).toFixed(2) + ' ₽' }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+              <table class="table table-sm table-bordered mb-2">
+                <thead class="table-light">
+                  <tr>
+                    <th>Препарат</th>
+                    <th style="width: 75px">Кол-во</th>
+                    <th style="width: 95px">Цена</th>
+                    <th style="width: 44px"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(item, index) in cartItems" :key="item.medicine">
+                    <td>{{ item.medicine_name }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>{{ item.price }} ₽</td>
+                    <td class="text-center">
+                      <button
+                        type="button"
+                        class="btn btn-outline-danger btn-sm py-0 px-1"
+                        @click="onRemoveFromCart(index)"
+                      >
+                        <i class="bi bi-x"></i>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <div v-if="checkoutError" class="alert alert-danger py-2 small mb-2">{{ checkoutError }}</div>
+              <button class="btn btn-primary w-100" @click="onFinishSale">
+                Пробить чек на {{ cartTotal.toFixed(2) }} ₽
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-else>
+      <div class="card shadow-sm">
         <div class="card-body p-0">
           <div class="table-responsive">
             <table class="table table-bordered table-striped table-hover align-middle mb-0">
@@ -225,6 +292,21 @@ onBeforeMount(async () => {
         </div>
       </div>
 
+      <div v-if="pagesCount > 1" class="d-flex justify-content-between align-items-center mt-3">
+        <span class="small text-muted">Страница {{ page }} из {{ pagesCount }}</span>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary" :disabled="page === 1" @click="fetchSales(page - 1)">
+            Назад
+          </button>
+          <button
+            class="btn btn-outline-secondary"
+            :disabled="page === pagesCount"
+            @click="fetchSales(page + 1)"
+          >
+            Вперёд
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>

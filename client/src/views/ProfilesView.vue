@@ -112,6 +112,33 @@ watch(filters, () => fetchItems(1), { deep: true })
       <h1 class="section-title">{{ isSuperuser ? 'Профили пользователей' : 'Мой профиль' }}</h1>
     </div>
 
+    <div v-if="stats" class="row g-3 mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Всего профилей</div>
+          <div class="info-box-value">{{ stats.total }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Клиентов</div>
+          <div class="info-box-value">{{ stats.clients }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Фармацевтов</div>
+          <div class="info-box-value">{{ stats.pharmacists }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Администраторов</div>
+          <div class="info-box-value">{{ stats.admins }}</div>
+        </div>
+      </div>
+    </div>
+
     <div v-if="isSuperuser" class="card shadow-sm">
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -184,6 +211,22 @@ watch(filters, () => fetchItems(1), { deep: true })
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <div v-if="isSuperuser && pagesCount > 1" class="d-flex justify-content-between align-items-center mt-3">
+      <span class="small text-muted">Страница {{ page }} из {{ pagesCount }}</span>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" :disabled="page === 1" @click="fetchItems(page - 1)">
+          Назад
+        </button>
+        <button
+          class="btn btn-outline-secondary"
+          :disabled="page === pagesCount"
+          @click="fetchItems(page + 1)"
+        >
+          Вперёд
+        </button>
       </div>
     </div>
 

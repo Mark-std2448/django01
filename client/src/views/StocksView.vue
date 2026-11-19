@@ -146,6 +146,35 @@ watch(filters, () => fetchItems(1), { deep: true })
       </div>
     </div>
 
+    <div v-if="stats" class="row g-3 mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Позиций</div>
+          <div class="info-box-value">{{ stats.total }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Всего единиц</div>
+          <div class="info-box-value">{{ stats.total_quantity }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Нет в наличии</div>
+          <div class="info-box-value">{{ stats.out_of_stock }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="info-box">
+          <div class="info-box-label">Средняя цена</div>
+          <div class="info-box-value">
+            {{ stats.average_price === null ? '—' : Number(stats.average_price).toFixed(2) + ' ₽' }}
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="card shadow-sm">
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -197,6 +226,22 @@ watch(filters, () => fetchItems(1), { deep: true })
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <div v-if="pagesCount > 1" class="d-flex justify-content-between align-items-center mt-3">
+      <span class="small text-muted">Страница {{ page }} из {{ pagesCount }}</span>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" :disabled="page === 1" @click="fetchItems(page - 1)">
+          Назад
+        </button>
+        <button
+          class="btn btn-outline-secondary"
+          :disabled="page === pagesCount"
+          @click="fetchItems(page + 1)"
+        >
+          Вперёд
+        </button>
       </div>
     </div>
 
