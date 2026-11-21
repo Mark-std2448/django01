@@ -52,6 +52,13 @@ class CategoryViewSet(
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        name = self.request.query_params.get("name")
+        if name:
+            qs = qs.filter(name__icontains=name)
+        return qs
+
     class StatsSerializer(serializers.Serializer):
         total = serializers.IntegerField()
         with_picture = serializers.IntegerField()
@@ -79,6 +86,16 @@ class ManufacturerViewSet(
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        name = self.request.query_params.get("name")
+        country = self.request.query_params.get("country")
+        if name:
+            qs = qs.filter(name__icontains=name)
+        if country:
+            qs = qs.filter(country__icontains=country)
+        return qs
+
     class StatsSerializer(serializers.Serializer):
         total = serializers.IntegerField()
         countries = serializers.IntegerField()
@@ -105,6 +122,19 @@ class MedicineViewSet(
     serializer_class = MedicineSerializer
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        name = self.request.query_params.get("name")
+        category = self.request.query_params.get("category")
+        manufacturer = self.request.query_params.get("manufacturer")
+        if name:
+            qs = qs.filter(name__icontains=name)
+        if category:
+            qs = qs.filter(category_id=category)
+        if manufacturer:
+            qs = qs.filter(manufacturer_id=manufacturer)
+        return qs
 
     class StatsSerializer(serializers.Serializer):
         total = serializers.IntegerField()
@@ -137,6 +167,16 @@ class PharmacyBranchViewSet(
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        name = self.request.query_params.get("name")
+        address = self.request.query_params.get("address")
+        if name:
+            qs = qs.filter(name__icontains=name)
+        if address:
+            qs = qs.filter(address__icontains=address)
+        return qs
+
     class StatsSerializer(serializers.Serializer):
         total = serializers.IntegerField()
         with_photos = serializers.IntegerField()
@@ -163,6 +203,13 @@ class BranchPhotoViewSet(
     serializer_class = BranchPhotoSerializer
     pagination_class = PagePagination
     permission_classes = [IsAdminOrReadOnly]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        pharmacy_branch = self.request.query_params.get("pharmacy_branch")
+        if pharmacy_branch:
+            qs = qs.filter(pharmacy_branch_id=pharmacy_branch)
+        return qs
 
     class StatsSerializer(serializers.Serializer):
         total = serializers.IntegerField()
@@ -250,6 +297,26 @@ class StockViewSet(
         if self.action in ("create", "update", "partial_update", "destroy"):
             return [PharmacistOrAdmin()()]
         return super().get_permissions()
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        medicine = self.request.query_params.get("medicine")
+        medicine_name = self.request.query_params.get("medicine_name")
+        pharmacy_branch = self.request.query_params.get("pharmacy_branch")
+        quantity = self.request.query_params.get("quantity")
+        price = self.request.query_params.get("price")
+
+        if medicine:
+            qs = qs.filter(medicine_id=medicine)
+        if medicine_name:
+            qs = qs.filter(medicine__name__icontains=medicine_name)
+        if pharmacy_branch:
+            qs = qs.filter(pharmacy_branch_id=pharmacy_branch)
+        if quantity:
+            qs = qs.filter(quantity=quantity)
+        if price:
+            qs = qs.filter(price=price)
+        return qs
 
     class StatsSerializer(serializers.Serializer):
         total = serializers.IntegerField()
