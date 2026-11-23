@@ -198,6 +198,41 @@ watch(filters, () => fetchItems(1), { deep: true })
       </div>
     </div>
 
+    <div class="card shadow-sm mb-3">
+      <div class="card-body py-2">
+        <div class="row g-2 align-items-end">
+          <div class="col-sm-6 col-md-4 col-lg-3">
+            <label class="form-label small text-muted mb-1">Название</label>
+            <input
+              v-model="filters.name"
+              type="text"
+              class="form-control form-control-sm"
+              placeholder="Поиск..."
+            />
+          </div>
+          <div class="col-sm-6 col-md-4 col-lg-3">
+            <label class="form-label small text-muted mb-1">Категория</label>
+            <select v-model="filters.category" class="form-select form-select-sm">
+              <option value="">Все категории</option>
+              <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+          </div>
+          <div class="col-sm-6 col-md-4 col-lg-3">
+            <label class="form-label small text-muted mb-1">Производитель</label>
+            <select v-model="filters.manufacturer" class="form-select form-select-sm">
+              <option value="">Все производители</option>
+              <option v-for="m in manufacturers" :key="m.id" :value="m.id">{{ m.name }}</option>
+            </select>
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-outline-secondary btn-sm" @click="resetFilters">
+              Сбросить
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div v-if="!medicines.length" class="card shadow-sm p-4 text-center text-muted">
       Препараты не найдены.
     </div>

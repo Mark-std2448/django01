@@ -187,7 +187,46 @@ watch(filters, () => fetchItems(1), { deep: true })
                 <th style="width: 130px">Остаток</th>
                 <th class="text-end" style="width: 110px">Действия</th>
               </tr>
-              </thead>
+              <tr>
+                <th>
+                  <input
+                    v-model="filters.medicine_name"
+                    class="form-control form-control-sm"
+                    placeholder="Препарат..."
+                  />
+                </th>
+                <th>
+                  <select v-model="filters.pharmacy_branch" class="form-select form-select-sm">
+                    <option value="">Все филиалы</option>
+                    <option v-for="b in branches" :key="b.id" :value="b.id">
+                      {{ b.name ? `${b.name} (${b.address})` : b.address }}
+                    </option>
+                  </select>
+                </th>
+                <th>
+                  <input
+                    v-model="filters.price"
+                    type="number"
+                    step="0.01"
+                    class="form-control form-control-sm"
+                    placeholder="Цена"
+                  />
+                </th>
+                <th>
+                  <input
+                    v-model="filters.quantity"
+                    type="number"
+                    class="form-control form-control-sm"
+                    placeholder="Кол-во"
+                  />
+                </th>
+                <th class="text-end">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" @click="resetFilters">
+                    Сброс
+                  </button>
+                </th>
+              </tr>
+            </thead>
             <tbody>
               <tr v-if="!stocks.length">
                 <td colspan="5" class="text-center text-muted py-4">Остатки не найдены.</td>

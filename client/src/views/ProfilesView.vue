@@ -139,6 +139,22 @@ watch(filters, () => fetchItems(1), { deep: true })
       </div>
     </div>
 
+    <div v-if="isSuperuser" class="card shadow-sm mb-3">
+      <div class="card-body py-2">
+        <div class="row align-items-center g-2">
+          <div class="col-auto">
+            <label class="col-form-label col-form-label-sm fw-semibold">Пользователь:</label>
+          </div>
+          <div class="col-sm-6 col-md-4 col-lg-3">
+            <select v-model="filters.user" class="form-select form-select-sm">
+              <option value="">Все пользователи</option>
+              <option v-for="u in users" :key="u.id" :value="u.id">{{ u.username }}</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div v-if="isSuperuser" class="card shadow-sm">
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -151,7 +167,44 @@ watch(filters, () => fetchItems(1), { deep: true })
                 <th>Филиал</th>
                 <th class="text-end" style="width: 90px">Действия</th>
               </tr>
-              </thead>
+              <tr>
+                <th>
+                  <input
+                    v-model="filters.username"
+                    class="form-control form-control-sm"
+                    placeholder="Логин..."
+                  />
+                </th>
+                <th>
+                  <select v-model="filters.role" class="form-select form-select-sm">
+                    <option value="">Все роли</option>
+                    <option v-for="(label, val) in roleLabels" :key="val" :value="val">
+                      {{ label }}
+                    </option>
+                  </select>
+                </th>
+                <th>
+                  <input
+                    v-model="filters.phone"
+                    class="form-control form-control-sm"
+                    placeholder="Телефон..."
+                  />
+                </th>
+                <th>
+                  <select v-model="filters.pharmacy_branch" class="form-select form-select-sm">
+                    <option value="">Все филиалы</option>
+                    <option v-for="b in branches" :key="b.id" :value="b.id">
+                      {{ b.name ? `${b.name} (${b.address})` : b.address }}
+                    </option>
+                  </select>
+                </th>
+                <th class="text-end">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" @click="resetFilters">
+                    Сброс
+                  </button>
+                </th>
+              </tr>
+            </thead>
             <tbody>
               <tr v-if="!profiles.length">
                 <td colspan="5" class="text-center text-muted py-4">Профили не найдены.</td>

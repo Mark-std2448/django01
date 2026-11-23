@@ -132,7 +132,28 @@ watch(filters, () => fetchItems(1), { deep: true })
                 <th>Страна</th>
                 <th class="text-end" style="width: 110px">Действия</th>
               </tr>
-              </thead>
+              <tr>
+                <th>
+                  <input
+                    v-model="filters.name"
+                    class="form-control form-control-sm"
+                    placeholder="Название..."
+                  />
+                </th>
+                <th>
+                  <input
+                    v-model="filters.country"
+                    class="form-control form-control-sm"
+                    placeholder="Страна..."
+                  />
+                </th>
+                <th class="text-end">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" @click="resetFilters">
+                    Сброс
+                  </button>
+                </th>
+              </tr>
+            </thead>
             <tbody>
               <tr v-if="!manufacturers.length">
                 <td colspan="3" class="text-center text-muted py-4">Производители не найдены.</td>
