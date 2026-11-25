@@ -377,6 +377,58 @@ class SaleViewSet(
             qs = qs.filter(date__date=sale_date)
         return qs
 
+    @action(detail=False, methods=["POST"], permission_classes=[IsAuthenticated])
+    def checkout(self, request):
+        class ItemInputSerializer(serializers.Serializer):
+            medicine = serializers.IntegerField(min_value=1)
+            quantity = serializers.IntegerField(min_value=1)
+
+        class InnerSerializer(serializers.Serializer):
+            pharmacy_branch = serializers.IntegerField(min_value=1)
+            items = ItemInputSerializer(many=True, allow_empty=False)
+
+        serializer = InnerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        branch = PharmacyBranch.objects.filter(
+            id=serializer.validated_data["pharmacy_branch"]
+        ).first()
+        if not branch:
+            raise ValidationError({"pharmacy_branch": "Филиал не найден."})
+
+        need = {}
+        for item in serializer.validated_data["items"]:
+            med_id = item["medicine"]
+            need[med_id] = need.get(med_id, 0) + item["quantity"]
+
+        stocks_list = []
+        for med_id, qty in need.items():
+            stock = (
+                Stock.objects.select_related("medicine")
+                .filter(pharmacy_branch=branch, medicine_id=med_id)
+                .first()
+            )
+            if not stock:
+                raise ValidationError({"items": "Препарат отсутствует в выбранном филиале."})
+            if stock.quantity < qty:
+                raise ValidationError(
+                    {"items": f"Недостаточно препарата на складе: {stock.medicine.name}."}
+                )
+            stocks_list.append((stock, qty))
+
+        sale = Sale.objects.create(user=request.user, pharmacy_branch=branch)
+        for stock, qty in stocks_list:
+            stock.quantity -= qty
+            stock.save()
+            SaleItem.objects.create(
+                sale=sale,
+                medicine=stock.medicine,
+                quantity=qty,
+                price=stock.price,
+            )
+
+        return Response({"id": sale.id}, status=201)
+
     class StatsSerializer(serializers.Serializer):
         total = serializers.IntegerField()
         total_items = serializers.IntegerField()

@@ -202,7 +202,75 @@ onBeforeMount(async () => {
       </div>
     </div>
 
-    <div>
+    <ul class="nav nav-tabs mb-3">
+      <li class="nav-item">
+        <button
+          type="button"
+          class="nav-link"
+          :class="{ active: activeTab === 'history' }"
+          @click="activeTab = 'history'"
+        >
+          История чеков
+        </button>
+      </li>
+      <li class="nav-item">
+        <button
+          type="button"
+          class="nav-link"
+          :class="{ active: activeTab === 'cashier' }"
+          @click="activeTab = 'cashier'"
+        >
+          Касса (новый чек)
+          <span v-if="cartItems.length" class="badge text-bg-primary ms-1">{{ cartItems.length }}</span>
+        </button>
+      </li>
+    </ul>
+
+    <div v-if="activeTab === 'cashier'" class="card shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="mb-2">
+              <label class="form-label small text-muted mb-1">Филиал аптеки</label>
+              <select v-model="selectedBranch" class="form-select">
+                <option v-for="b in branches" :key="b.id" :value="b.id">
+                  {{ b.name ? `${b.name} (${b.address})` : b.address }}
+                </option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small text-muted mb-1">Препарат в наличии</label>
+              <select v-model="selectedStockId" class="form-select">
+                <option :value="null" disabled>Выберите препарат...</option>
+                <option v-for="s in branchStocks" :key="s.id" :value="s.id">
+                  {{ s.medicine_name }} — {{ s.price }} ₽ (остаток: {{ s.quantity }})
+                </option>
+              </select>
+            </div>
+            <div class="row g-2 align-items-end">
+              <div class="col-5">
+                <label class="form-label small text-muted mb-1">Количество</label>
+                <input type="number" min="1" v-model="currentQuantity" class="form-control" />
+              </div>
+              <div class="col-7">
+                <button
+                  type="button"
+                  class="btn btn-outline-primary w-100"
+                  :disabled="!selectedStockId"
+                  @click="onAddToCart"
+                >
+                  Добавить позицию
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="small text-muted mb-1">Текущий чек</div>
+            <div v-if="!cartItems.length" class="border rounded p-3 text-muted small bg-light">
+              Позиции ещё не добавлены.
+            </div>
+            <div v-else>
               <table class="table table-sm table-bordered mb-2">
                 <thead class="table-light">
                   <tr>
@@ -240,6 +308,22 @@ onBeforeMount(async () => {
     </div>
 
     <div v-else>
+      <div v-if="isSuperuser" class="card shadow-sm mb-3">
+        <div class="card-body py-2">
+          <div class="row align-items-center g-2">
+            <div class="col-auto">
+              <label class="col-form-label col-form-label-sm fw-semibold">Пользователь:</label>
+            </div>
+            <div class="col-sm-6 col-md-4 col-lg-3">
+              <select v-model="filters.user" class="form-select form-select-sm">
+                <option value="">Все пользователи</option>
+                <option v-for="u in users" :key="u.id" :value="u.id">{{ u.username }}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="card shadow-sm">
         <div class="card-body p-0">
           <div class="table-responsive">
@@ -254,7 +338,47 @@ onBeforeMount(async () => {
                   <th style="width: 120px">Сумма</th>
                   <th class="text-end" style="width: 90px">Действия</th>
                 </tr>
-                </thead>
+                <tr>
+                  <th>
+                    <input
+                      v-model="filters.id"
+                      type="number"
+                      class="form-control form-control-sm"
+                      placeholder="№"
+                    />
+                  </th>
+                  <th>
+                    <input
+                      v-model="filters.date"
+                      type="date"
+                      class="form-control form-control-sm"
+                    />
+                  </th>
+                  <th>
+                    <input
+                      v-if="isSuperuser"
+                      v-model="filters.username"
+                      class="form-control form-control-sm"
+                      placeholder="Логин..."
+                    />
+                  </th>
+                  <th>
+                    <select v-model="filters.pharmacy_branch" class="form-select form-select-sm">
+                      <option value="">Все филиалы</option>
+                      <option v-for="b in branches" :key="b.id" :value="b.id">
+                        {{ b.name ? `${b.name} (${b.address})` : b.address }}
+                      </option>
+                    </select>
+                  </th>
+                  <th></th>
+                  <th></th>
+                  <th class="text-end">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" @click="resetFilters">
+                      Сброс
+                    </button>
+                  </th>
+                </tr>
+              </thead>
               <tbody>
                 <tr v-if="!sales.length">
                   <td colspan="7" class="text-center text-muted py-4">Чеков пока нет.</td>
