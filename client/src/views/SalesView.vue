@@ -171,6 +171,9 @@ onBeforeMount(async () => {
   <div>
     <div class="section-head">
       <h1 class="section-title">{{ isSuperuser ? 'Чеки' : 'Касса и чеки' }}</h1>
+      <a v-if="isSuperuser" :href="excelUrl" class="btn btn-outline-success btn-sm">
+        Скачать Excel
+      </a>
     </div>
 
     <div v-if="stats" class="row g-3 mb-3">

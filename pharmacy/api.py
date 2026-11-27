@@ -1,7 +1,10 @@
+import io
 
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from django.contrib.auth.models import User
 from django.db.models import Avg, Count, DecimalField, F, Q, Sum
+from django.http import FileResponse
+from openpyxl import Workbook
 from rest_framework import mixins, pagination, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -455,6 +458,32 @@ class SaleViewSet(
         }
         serializer = self.StatsSerializer(instance=stats)
         return Response(serializer.data)
+
+    @action(methods=["GET"], detail=False, url_path="generate-excel")
+    def generate_excel(self, request, *args, **kwargs):
+        if not request.user.is_superuser:
+            raise PermissionDenied()
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Чеки"
+        ws.append(["Номер чека", "Дата", "Пользователь", "Филиал", "Позиций", "Сумма, ₽"])
+
+        for s in self.get_queryset().order_by("id"):
+            items = list(s.items.all())
+            total_sum = sum(i.quantity * i.price for i in items)
+            ws.append([
+                s.id,
+                s.date.strftime("%Y-%m-%d %H:%M") if s.date else "",
+                s.user.username if s.user else "",
+                str(s.pharmacy_branch) if s.pharmacy_branch else "",
+                sum(i.quantity for i in items),
+                total_sum,
+            ])
+
+        buffer = io.BytesIO()
+        wb.save(buffer)
+        buffer.seek(0)
+        return FileResponse(buffer, as_attachment=True, filename="Выгрузка_чеков.xlsx")
 
 
 class SaleItemViewSet(
