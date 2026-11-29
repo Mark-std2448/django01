@@ -21,6 +21,7 @@ class Profile(models.Model):
         blank=True,
         verbose_name="Филиал аптеки",
     )
+    totp_key = models.TextField("Ключ TOTP", null=True, blank=True)
 
     class Meta:
         verbose_name = "Профиль пользователя"

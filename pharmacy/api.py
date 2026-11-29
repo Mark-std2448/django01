@@ -1,5 +1,7 @@
 import io
+import time
 
+import pyotp
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from django.contrib.auth.models import User
 from django.db.models import Avg, Count, DecimalField, F, Q, Sum
@@ -23,7 +25,7 @@ from pharmacy.models import (
     SaleItem,
     Stock,
 )
-from pharmacy.permissions import IsAdminOrReadOnly, PharmacistOrAdmin
+from pharmacy.permissions import IsAdminOrReadOnly, PharmacistOrAdmin, TotpRequired
 from pharmacy.serializers import (
     BranchPhotoSerializer,
     CategorySerializer,
@@ -42,7 +44,16 @@ class PagePagination(pagination.PageNumberPagination):
     page_size_query_param = "page_size"
 
 
+class TotpWriteMixin:
+    def get_permissions(self):
+        permissions = super().get_permissions()
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            permissions.append(TotpRequired())
+        return permissions
+
+
 class CategoryViewSet(
+    TotpWriteMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -77,6 +88,7 @@ class CategoryViewSet(
 
 
 class ManufacturerViewSet(
+    TotpWriteMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -114,6 +126,7 @@ class ManufacturerViewSet(
 
 
 class MedicineViewSet(
+    TotpWriteMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -158,6 +171,7 @@ class MedicineViewSet(
 
 
 class PharmacyBranchViewSet(
+    TotpWriteMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -195,6 +209,7 @@ class PharmacyBranchViewSet(
 
 
 class BranchPhotoViewSet(
+    TotpWriteMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -229,6 +244,7 @@ class BranchPhotoViewSet(
 
 
 class ProfileViewSet(
+    TotpWriteMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -298,7 +314,7 @@ class StockViewSet(
 
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):
-            return [PharmacistOrAdmin()()]
+            return [PharmacistOrAdmin(), TotpRequired()]
         return super().get_permissions()
 
     def get_queryset(self):
@@ -340,6 +356,7 @@ class StockViewSet(
 
 
 class SaleViewSet(
+    TotpWriteMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -487,6 +504,7 @@ class SaleViewSet(
 
 
 class SaleItemViewSet(
+    TotpWriteMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -545,6 +563,49 @@ class SaleItemViewSet(
 
 class UserAuthViewSet(GenericViewSet):
     queryset = User.objects.all()
+
+    @action(
+        detail=False,
+        url_path="refresh-totp",
+        methods=["POST"],
+        permission_classes=[IsAuthenticated],
+    )
+    def refresh_totp(self, request, *args, **kwargs):
+        random_str = pyotp.random_base32()
+        request.user.profile.totp_key = random_str
+        request.user.profile.save()
+        request.session["totp_activated"] = False
+
+        k = pyotp.totp.TOTP(random_str)
+        url = k.provisioning_uri(name=request.user.username, issuer_name="Аптека")
+        return Response({"url": url})
+
+    @action(
+        detail=False,
+        url_path="validate-totp",
+        methods=["POST"],
+        permission_classes=[IsAuthenticated],
+    )
+    def validate_totp(self, request, *args, **kwargs):
+        class InnerSerializer(serializers.Serializer):
+            key = serializers.CharField()
+
+        serializer = InnerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        totp_key = request.user.profile.totp_key
+        if not totp_key:
+            request.session["totp_activated"] = False
+            return Response({"status": "restricted"})
+
+        k = pyotp.totp.TOTP(totp_key)
+        if k.verify(serializer.validated_data["key"]):
+            request.session["totp_activated"] = True
+            request.session["totp_timeout"] = time.time() + 300
+            return Response({"status": "ok"})
+
+        request.session["totp_activated"] = False
+        return Response({"status": "restricted"})
 
     @action(detail=False, url_path="me", methods=["GET"])
     def get_me(self, request, *args, **kwargs):

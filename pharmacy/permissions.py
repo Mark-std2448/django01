@@ -23,3 +23,13 @@ class PharmacistOrAdmin(BasePermission):
             return True
         return hasattr(user, "profile") and user.profile.role == Profile.Role.PHARMACIST
 
+
+class TotpRequired(BasePermission):
+    message = "Вы двойную авторизацию не прошли"
+
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if not request.session.get("totp_activated", False):
+            return False
+        return request.session.get("totp_timeout", 0) > time.time()
