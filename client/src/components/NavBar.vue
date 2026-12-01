@@ -94,6 +94,9 @@ async function onLogoutButtonClick() {
             <li v-if="!isSuperuser" class="nav-item">
               <router-link class="nav-link" to="/profiles">Профиль</router-link>
             </li>
+            <li v-if="isSuperuser || isPharmacist" class="nav-item">
+              <router-link class="nav-link" to="/totp">TOTP</router-link>
+            </li>
           </template>
         </ul>
 
