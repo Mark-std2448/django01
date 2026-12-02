@@ -1,9 +1,11 @@
 <script setup>
 import axios from 'axios'
 import { ref } from 'vue'
+import { Notyf } from 'notyf'
 import QrcodeVue from 'qrcode.vue'
 import useProfileStore from '@/stores/profileStore'
 
+const notyf = new Notyf({ position: { x: 'right', y: 'top' }, duration: 2500 })
 const profileStore = useProfileStore()
 
 const totpUrl = ref('')
@@ -14,6 +16,7 @@ async function onGenerateClick() {
   const r = await axios.post('/api/profile/refresh-totp/')
   totpUrl.value = r.data.url
   status.value = ''
+  notyf.success('QR-код сгенерирован')
 }
 
 async function checkKey() {
@@ -21,9 +24,10 @@ async function checkKey() {
   await profileStore.fetchMe()
   if (r.data.status === 'ok') {
     status.value = 'Подтверждено (5 мин.)'
+    notyf.success('Двойная авторизация подтверждена')
   } else {
     status.value = 'Неверный код'
-    window.alert('Неверный код')
+    notyf.error('Неверный код')
   }
 }
 </script>
