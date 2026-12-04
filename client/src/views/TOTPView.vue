@@ -3,10 +3,12 @@ import axios from 'axios'
 import { ref } from 'vue'
 import { Notyf } from 'notyf'
 import QrcodeVue from 'qrcode.vue'
+import { storeToRefs } from 'pinia'
 import useProfileStore from '@/stores/profileStore'
 
 const notyf = new Notyf({ position: { x: 'right', y: 'top' }, duration: 2500 })
 const profileStore = useProfileStore()
+const { totpActivated } = storeToRefs(profileStore)
 
 const totpUrl = ref('')
 const key = ref('')
@@ -43,6 +45,12 @@ async function checkKey() {
       <div class="card-body text-center">
         <p class="text-muted small mb-2">
           Требуется для добавления, редактирования и удаления записей.
+        </p>
+        <p class="small mb-3">
+          Текущий статус:
+          <span class="badge" :class="totpActivated ? 'text-bg-success' : 'text-bg-secondary'">
+            {{ totpActivated ? 'Активна' : 'Не подтверждена' }}
+          </span>
         </p>
         <button type="button" class="btn btn-primary btn-sm mb-3" @click="onGenerateClick">
           Сгенерировать QR-код

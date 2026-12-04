@@ -618,6 +618,10 @@ class UserAuthViewSet(GenericViewSet):
                 "role": profile.role if profile else Profile.Role.UNDEFINED,
                 "pharmacy_branch": profile.pharmacy_branch_id if profile else None,
                 "is_superuser": request.user.is_superuser,
+                "totp_activated": bool(
+                    request.session.get("totp_activated", False)
+                    and request.session.get("totp_timeout", 0) > time.time()
+                ),
             })
         return Response(data=data)
 

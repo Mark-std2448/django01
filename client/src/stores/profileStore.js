@@ -10,6 +10,7 @@ const useProfileStore = defineStore('profileStore', () => {
   const isSuperuser = ref(false)
   const role = ref(0)
   const pharmacyBranch = ref(null)
+  const totpActivated = ref(false)
 
   const isPharmacist = computed(() => !isSuperuser.value && role.value === 2)
   const isClient = computed(() => !isSuperuser.value && role.value !== 2)
@@ -24,6 +25,7 @@ const useProfileStore = defineStore('profileStore', () => {
     isSuperuser.value = r.data.is_authenticated ? Boolean(r.data.is_superuser) : false
     role.value = r.data.is_authenticated ? r.data.role : 0
     pharmacyBranch.value = r.data.is_authenticated ? r.data.pharmacy_branch : null
+    totpActivated.value = r.data.is_authenticated ? Boolean(r.data.totp_activated) : false
   }
 
   async function login(username, password) {
@@ -58,6 +60,7 @@ const useProfileStore = defineStore('profileStore', () => {
     isSuperuser,
     role,
     pharmacyBranch,
+    totpActivated,
     isPharmacist,
     isClient,
 
