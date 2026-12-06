@@ -95,6 +95,18 @@ class StockSerializer(serializers.ModelSerializer):
     def get_branch_address(self, obj):
         return obj.pharmacy_branch.address if obj.pharmacy_branch else ""
 
+    def validate(self, attrs):
+        request = self.context.get("request")
+        if request and not request.user.is_superuser and self.instance:
+            if "medicine" in attrs and attrs["medicine"] != self.instance.medicine:
+                raise serializers.ValidationError("Фармацевт может менять только количество и цену.")
+            if (
+                "pharmacy_branch" in attrs
+                and attrs["pharmacy_branch"] != self.instance.pharmacy_branch
+            ):
+                raise serializers.ValidationError("Фармацевт может менять только количество и цену.")
+        return attrs
+
     class Meta:
         model = Stock
         fields = "__all__"

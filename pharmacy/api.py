@@ -313,8 +313,10 @@ class StockViewSet(
     permission_classes = [IsAdminOrReadOnly]
 
     def get_permissions(self):
-        if self.action in ("create", "update", "partial_update", "destroy"):
+        if self.action in ("update", "partial_update"):
             return [PharmacistOrAdmin(), TotpRequired()]
+        if self.action in ("create", "destroy"):
+            return [IsAdminOrReadOnly(), TotpRequired()]
         return super().get_permissions()
 
     def get_queryset(self):
