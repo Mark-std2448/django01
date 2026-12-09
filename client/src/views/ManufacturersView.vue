@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onBeforeMount, watch } from 'vue'
 import axios from 'axios'
+import { Notyf } from 'notyf'
 import { storeToRefs } from 'pinia'
 import useProfileStore from '@/stores/profileStore'
 
+const notyf = new Notyf({ position: { x: 'right', y: 'top' }, duration: 2500 })
 const { isSuperuser } = storeToRefs(useProfileStore())
 
 const filters = ref({ name: '', country: '' })
@@ -11,6 +13,7 @@ const page = ref(1)
 const total = ref(0)
 const pagesCount = computed(() => Math.ceil(total.value / 12))
 const stats = ref(null)
+const loading = ref(false)
 
 const manufacturers = ref([])
 const itemToAdd = ref({ name: '', country: '' })
@@ -29,6 +32,7 @@ function resetFilters() {
 
 async function fetchItems(newPage = page.value) {
   page.value = newPage
+  loading.value = true
   try {
     const params = getParams(newPage)
     const [list, summary] = await Promise.all([
@@ -39,6 +43,7 @@ async function fetchItems(newPage = page.value) {
     total.value = list.data.count
     stats.value = summary.data
   } finally {
+    loading.value = false
   }
 }
 
@@ -47,13 +52,14 @@ async function onAdd() {
     await axios.post('/api/manufacturers/', { ...itemToAdd.value })
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   itemToAdd.value = { name: '', country: '' }
   document.getElementById('closeAddManModal')?.click()
+  notyf.success('Производитель добавлен')
   await fetchItems(1)
 }
 
@@ -66,26 +72,29 @@ async function onUpdate() {
     await axios.put(`/api/manufacturers/${itemToEdit.value.id}/`, { ...itemToEdit.value })
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   document.getElementById('closeEditManModal')?.click()
+  notyf.success('Производитель обновлён')
   await fetchItems()
 }
 
 async function onRemove(item) {
+  if (!window.confirm(`Удалить производителя «${item.name}»?`)) return
   try {
     await axios.delete(`/api/manufacturers/${item.id}/`)
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   if (manufacturers.value.length === 1 && page.value > 1) page.value--
+  notyf.success('Производитель удалён')
   await fetchItems()
 }
 
@@ -155,7 +164,10 @@ watch(filters, () => fetchItems(1), { deep: true })
               </tr>
             </thead>
             <tbody>
-              <tr v-if="!manufacturers.length">
+              <tr v-if="loading">
+                <td colspan="3" class="text-center text-muted py-4">Загрузка данных...</td>
+              </tr>
+              <tr v-else-if="!manufacturers.length">
                 <td colspan="3" class="text-center text-muted py-4">Производители не найдены.</td>
               </tr>
               <tr v-for="m in manufacturers" :key="m.id">

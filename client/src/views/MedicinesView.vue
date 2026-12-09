@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onBeforeMount, watch } from 'vue'
 import axios from 'axios'
+import { Notyf } from 'notyf'
 import { storeToRefs } from 'pinia'
 import useProfileStore from '@/stores/profileStore'
 
+const notyf = new Notyf({ position: { x: 'right', y: 'top' }, duration: 2500 })
 const { isSuperuser } = storeToRefs(useProfileStore())
 
 const medicines = ref([])
@@ -14,6 +16,7 @@ const page = ref(1)
 const total = ref(0)
 const pagesCount = computed(() => Math.ceil(total.value / 12))
 const stats = ref(null)
+const loading = ref(false)
 
 const itemToAdd = ref({ name: '', category: null, manufacturer: null })
 const itemToEdit = ref({})
@@ -57,6 +60,7 @@ async function fetchDictionaries() {
 
 async function fetchItems(newPage = page.value) {
   page.value = newPage
+  loading.value = true
   try {
     const params = getParams(newPage)
     const [list, summary] = await Promise.all([
@@ -67,6 +71,7 @@ async function fetchItems(newPage = page.value) {
     total.value = list.data.count
     stats.value = summary.data
   } finally {
+    loading.value = false
   }
 }
 
@@ -88,7 +93,7 @@ async function onAdd() {
     })
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
@@ -97,6 +102,7 @@ async function onAdd() {
   if (addPictureRef.value) addPictureRef.value.value = ''
   addImageUrl.value = null
   document.getElementById('closeAddMedModal')?.click()
+  notyf.success('Препарат добавлен')
   await fetchItems(1)
 }
 
@@ -126,7 +132,7 @@ async function onUpdate() {
     })
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
@@ -134,20 +140,23 @@ async function onUpdate() {
   if (editPictureRef.value) editPictureRef.value.value = ''
   editImageUrl.value = null
   document.getElementById('closeEditMedModal')?.click()
+  notyf.success('Препарат обновлён')
   await fetchItems()
 }
 
 async function onRemove(item) {
+  if (!window.confirm(`Удалить препарат «${item.name}»?`)) return
   try {
     await axios.delete(`/api/medicines/${item.id}/`)
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   if (medicines.value.length === 1 && page.value > 1) page.value--
+  notyf.success('Препарат удалён')
   await fetchItems()
 }
 
@@ -233,7 +242,9 @@ watch(filters, () => fetchItems(1), { deep: true })
       </div>
     </div>
 
-    <div v-if="!medicines.length" class="card shadow-sm p-4 text-center text-muted">
+    <div v-if="loading" class="text-muted small mb-3">Загрузка данных...</div>
+
+    <div v-else-if="!medicines.length" class="card shadow-sm p-4 text-center text-muted">
       Препараты не найдены.
     </div>
 
