@@ -10,9 +10,11 @@ const { isAuthenticated, isSuperuser, isPharmacist, isClient } = storeToRefs(pro
 const saleStats = ref(null)
 const stockStats = ref(null)
 const lastSale = ref(null)
+const loading = ref(false)
 
 async function loadSummary() {
   if (!isAuthenticated.value) return
+  loading.value = true
   try {
     if (isSuperuser.value) {
       const [sRes, stRes] = await Promise.all([
@@ -33,6 +35,7 @@ async function loadSummary() {
       lastSale.value = sRes.data.results[0] || null
     }
   } finally {
+    loading.value = false
   }
 }
 
@@ -46,6 +49,8 @@ watch(isAuthenticated, loadSummary, { immediate: true })
     </div>
 
     <template v-if="isAuthenticated">
+      <div v-if="loading" class="card shadow-sm p-4">Загрузка данных...</div>
+
       <template v-else-if="isSuperuser">
         <div class="row g-3 mb-4">
           <div v-if="saleStats" class="col-6 col-lg-3">

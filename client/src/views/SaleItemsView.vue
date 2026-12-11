@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onBeforeMount, watch } from 'vue'
 import axios from 'axios'
+import { Notyf } from 'notyf'
 import { storeToRefs } from 'pinia'
 import useProfileStore from '@/stores/profileStore'
 
+const notyf = new Notyf({ position: { x: 'right', y: 'top' }, duration: 2500 })
 const { isSuperuser } = storeToRefs(useProfileStore())
 
 const filters = ref({
@@ -17,6 +19,7 @@ const page = ref(1)
 const total = ref(0)
 const pagesCount = computed(() => Math.ceil(total.value / 12))
 const stats = ref(null)
+const loading = ref(false)
 
 const items = ref([])
 const users = ref([])
@@ -50,6 +53,7 @@ async function fetchUsers() {
 
 async function fetchItems(newPage = page.value) {
   page.value = newPage
+  loading.value = true
   try {
     const params = getParams(newPage)
     const [list, summary] = await Promise.all([
@@ -60,6 +64,7 @@ async function fetchItems(newPage = page.value) {
     total.value = list.data.count
     stats.value = summary.data
   } finally {
+    loading.value = false
   }
 }
 
@@ -77,13 +82,14 @@ async function onAdd() {
     await axios.post('/api/sale-items/', { ...itemToAdd.value })
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   itemToAdd.value = { sale: null, medicine: null, quantity: 1, price: '0.00' }
   document.getElementById('closeAddSaleItemModal')?.click()
+  notyf.success('Позиция добавлена')
   await fetchItems(1)
 }
 
@@ -101,26 +107,29 @@ async function onUpdate() {
     })
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   document.getElementById('closeEditSaleItemModal')?.click()
+  notyf.success('Позиция обновлена')
   await fetchItems()
 }
 
 async function onRemove(item) {
+  if (!window.confirm('Удалить эту позицию из чека?')) return
   try {
     await axios.delete(`/api/sale-items/${item.id}/`)
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   if (items.value.length === 1 && page.value > 1) page.value--
+  notyf.success('Позиция удалена')
   await fetchItems()
 }
 
@@ -235,7 +244,10 @@ watch(filters, () => fetchItems(1), { deep: true })
               </tr>
             </thead>
             <tbody>
-              <tr v-if="!items.length">
+              <tr v-if="loading">
+                <td colspan="5" class="text-center text-muted py-4">Загрузка данных...</td>
+              </tr>
+              <tr v-else-if="!items.length">
                 <td colspan="5" class="text-center text-muted py-4">Позиции не найдены.</td>
               </tr>
               <tr v-for="item in items" :key="item.id">

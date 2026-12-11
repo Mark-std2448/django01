@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onBeforeMount, watch } from 'vue'
 import axios from 'axios'
+import { Notyf } from 'notyf'
 import { storeToRefs } from 'pinia'
 import useProfileStore from '@/stores/profileStore'
 
+const notyf = new Notyf({ position: { x: 'right', y: 'top' }, duration: 2500 })
 const { isSuperuser, userName } = storeToRefs(useProfileStore())
 
 const roleLabels = {
@@ -27,6 +29,7 @@ const page = ref(1)
 const total = ref(0)
 const pagesCount = computed(() => Math.ceil(total.value / 12))
 const stats = ref(null)
+const loading = ref(false)
 const itemToEdit = ref({})
 
 function getParams(targetPage) {
@@ -59,6 +62,7 @@ async function fetchSuperuserLists() {
 
 async function fetchItems(newPage = page.value) {
   page.value = newPage
+  loading.value = true
   try {
     const params = getParams(newPage)
     const [list, summary] = await Promise.all([
@@ -69,6 +73,7 @@ async function fetchItems(newPage = page.value) {
     total.value = list.data.count
     stats.value = summary?.data || null
   } finally {
+    loading.value = false
   }
 }
 
@@ -87,12 +92,13 @@ async function onUpdate() {
     await axios.put(`/api/profiles/${itemToEdit.value.id}/`, { ...itemToEdit.value })
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   document.getElementById('closeEditProfileModal')?.click()
+  notyf.success('Профиль обновлён')
   await fetchItems()
 }
 
@@ -206,7 +212,10 @@ watch(filters, () => fetchItems(1), { deep: true })
               </tr>
             </thead>
             <tbody>
-              <tr v-if="!profiles.length">
+              <tr v-if="loading">
+                <td colspan="5" class="text-center text-muted py-4">Загрузка данных...</td>
+              </tr>
+              <tr v-else-if="!profiles.length">
                 <td colspan="5" class="text-center text-muted py-4">Профили не найдены.</td>
               </tr>
               <tr v-for="p in profiles" :key="p.id">
@@ -233,6 +242,7 @@ watch(filters, () => fetchItems(1), { deep: true })
     </div>
 
     <div v-else>
+      <div v-if="loading" class="text-muted small mb-3">Загрузка данных...</div>
       <div v-for="p in profiles" :key="p.id" class="card shadow-sm mb-3" style="max-width: 560px">
         <div class="card-body p-0">
           <table class="table table-bordered mb-0">

@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onBeforeMount, watch } from 'vue'
 import axios from 'axios'
+import { Notyf } from 'notyf'
 import { storeToRefs } from 'pinia'
 import useProfileStore from '@/stores/profileStore'
 
+const notyf = new Notyf({ position: { x: 'right', y: 'top' }, duration: 2500 })
 const { isSuperuser, pharmacyBranch } = storeToRefs(useProfileStore())
 
 const activeTab = ref('history')
@@ -22,6 +24,7 @@ const page = ref(1)
 const total = ref(0)
 const pagesCount = computed(() => Math.ceil(total.value / 12))
 const stats = ref(null)
+const loading = ref(false)
 
 const selectedBranch = ref(null)
 const selectedStockId = ref(null)
@@ -86,6 +89,7 @@ async function fetchBranchStocks() {
 
 async function fetchSales(newPage = page.value) {
   page.value = newPage
+  loading.value = true
   try {
     const params = getParams(true)
     const [list, summary] = await Promise.all([
@@ -96,6 +100,7 @@ async function fetchSales(newPage = page.value) {
     total.value = list.data.count
     stats.value = summary.data
   } finally {
+    loading.value = false
   }
 }
 
@@ -130,27 +135,30 @@ async function onFinishSale() {
       items: cartItems.value.map(i => ({ medicine: i.medicine, quantity: i.quantity })),
     })
     cartItems.value = []
+    notyf.success('Чек успешно оформлен')
     await Promise.all([fetchSales(1), fetchBranchStocks()])
     activeTab.value = 'history'
   } catch (err) {
     const data = err.response?.data
     const raw = data?.items || data?.pharmacy_branch || data?.detail
     checkoutError.value = Array.isArray(raw) ? raw[0] : raw || 'Не удалось оформить чек.'
-    window.alert(checkoutError.value)
+    notyf.error(checkoutError.value)
   }
 }
 
 async function onRemoveSale(saleId) {
+  if (!window.confirm(`Удалить чек #${saleId}?`)) return
   try {
     await axios.delete(`/api/sales/${saleId}/`)
   } catch (err) {
     if (err.response?.status === 403) {
-      window.alert(err.response.data.detail || 'Вы двойную авторизацию не прошли')
+      notyf.error(err.response.data.detail || 'Вы двойную авторизацию не прошли')
       return
     }
     throw err
   }
   if (sales.value.length === 1 && page.value > 1) page.value--
+  notyf.success('Чек удалён')
   await fetchSales()
 }
 
@@ -383,7 +391,10 @@ onBeforeMount(async () => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-if="!sales.length">
+                <tr v-if="loading">
+                  <td colspan="7" class="text-center text-muted py-4">Загрузка данных...</td>
+                </tr>
+                <tr v-else-if="!sales.length">
                   <td colspan="7" class="text-center text-muted py-4">Чеков пока нет.</td>
                 </tr>
                 <tr v-for="s in sales" :key="s.id">
