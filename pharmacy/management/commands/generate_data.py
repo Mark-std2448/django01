@@ -81,7 +81,7 @@ class Command(BaseCommand):
 
         pharmacists = list(User.objects.filter(profile__role=Profile.Role.PHARMACIST))
         if len(pharmacists) < 10:
-            for i in range(20):
+            for i in range(50):
                 username = f"user_{fake.unique.random_int(1000, 99999)}"
                 user = User.objects.create_user(username=username, password="123")
                 user.profile.phone = fake.phone_number()
@@ -94,7 +94,7 @@ class Command(BaseCommand):
                 user.profile.save()
 
         medicines = []
-        for _ in range(300):
+        for _ in range(1000):
             medicines.append(
                 Medicine.objects.create(
                     name=f"{random.choice(MEDICINE_NAMES)} {random.choice(DOSAGES)}",
@@ -104,7 +104,7 @@ class Command(BaseCommand):
             )
 
         stocks = []
-        for _ in range(300):
+        for _ in range(1000):
             stocks.append(
                 Stock.objects.create(
                     medicine=random.choice(medicines),
@@ -114,7 +114,7 @@ class Command(BaseCommand):
                 )
             )
 
-        for _ in range(300):
+        for _ in range(1000):
             staff = random.choice(pharmacists)
             branch = staff.profile.pharmacy_branch or random.choice(branches)
             sale = Sale.objects.create(user=staff, pharmacy_branch=branch)
@@ -127,4 +127,4 @@ class Command(BaseCommand):
                     price=stock.price,
                 )
 
-        print("Готово")
+        print("Данные успешно сгенерированы")
