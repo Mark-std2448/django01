@@ -186,6 +186,90 @@ class PharmacyBranchViewSetTestCase(TestCase):
         assert PharmacyBranch.objects.count() == 0
 
 
+# 5. Фотографии филиалов
+class BranchPhotoViewSetTestCase(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(baker.make(User, is_superuser=True))
+
+    def test_get_list(self):
+        branch = baker.make(PharmacyBranch)
+        baker.make(BranchPhoto, pharmacy_branch=branch, _quantity=2)
+        r = self.client.get("/api/branch-photos/", {"pharmacy_branch": branch.id})
+        assert r.status_code == 200
+        assert len(r.json()["results"]) == 2
+
+    def test_update(self):
+        activate_totp(self.client)
+        photo = baker.make(BranchPhoto)
+        other_branch = baker.make(PharmacyBranch)
+        r = self.client.patch(
+            f"/api/branch-photos/{photo.id}/",
+            {"pharmacy_branch": other_branch.id},
+            format="json",
+        )
+        assert r.status_code == 200
+        photo.refresh_from_db()
+        assert photo.pharmacy_branch_id == other_branch.id
+
+    def test_delete(self):
+        activate_totp(self.client)
+        photo = baker.make(BranchPhoto)
+        r = self.client.delete(f"/api/branch-photos/{photo.id}/")
+        assert r.status_code == 204
+        assert BranchPhoto.objects.count() == 0
+
+
+# 6. Профили
+class ProfileViewSetTestCase(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(baker.make(User, is_superuser=True))
+
+    def test_get_list(self):
+        baker.make(User, _quantity=2)
+        r = self.client.get("/api/profiles/")
+        assert r.status_code == 200
+        assert r.json()["count"] >= 3
+
+    def test_create(self):
+        activate_totp(self.client)
+        user = baker.make(User)
+        user.profile.delete()
+        branch = baker.make(PharmacyBranch)
+        r = self.client.post(
+            "/api/profiles/",
+            {
+                "user": user.id,
+                "role": Profile.Role.PHARMACIST,
+                "pharmacy_branch": branch.id,
+                "phone": "+79990001122",
+            },
+        )
+        assert r.status_code == 201
+        assert Profile.objects.filter(user=user).exists()
+
+    def test_update(self):
+        activate_totp(self.client)
+        user = baker.make(User)
+        profile = user.profile
+        r = self.client.put(
+            f"/api/profiles/{profile.id}/",
+            {"user": user.id, "role": profile.role, "phone": "222"},
+        )
+        assert r.status_code == 200
+        profile.refresh_from_db()
+        assert profile.phone == "222"
+
+    def test_delete(self):
+        activate_totp(self.client)
+        user = baker.make(User)
+        profile = user.profile
+        r = self.client.delete(f"/api/profiles/{profile.id}/")
+        assert r.status_code == 204
+        assert not Profile.objects.filter(id=profile.id).exists()
+
+
 # 7. Склад
 class StockViewSetTestCase(TestCase):
     def setUp(self):
@@ -338,3 +422,116 @@ class SaleItemViewSetTestCase(TestCase):
         assert r.status_code == 204
         assert SaleItem.objects.count() == 0
 
+
+# 10. Доступ, касса, статистика, Excel и регистрация
+class PharmacyLogicTestCase(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = baker.make(User)
+        self.other = baker.make(User)
+        self.admin = baker.make(User, is_superuser=True)
+
+    def test_anonymous_forbidden(self):
+        assert self.client.get("/api/medicines/").status_code == 403
+        assert self.client.get("/api/sales/").status_code == 403
+
+    def test_user_sees_only_own_sales_and_superuser_filters(self):
+        own_sale = baker.make(Sale, user=self.user)
+        other_sale = baker.make(Sale, user=self.other)
+
+        self.client.force_authenticate(self.user)
+        r = self.client.get("/api/sales/")
+        assert [i["id"] for i in r.json()["results"]] == [own_sale.id]
+
+        self.client.force_authenticate(self.admin)
+        r_all = self.client.get("/api/sales/")
+        assert r_all.json()["count"] == 2
+
+        r_filtered = self.client.get("/api/sales/", {"user": self.other.id})
+        assert [i["id"] for i in r_filtered.json()["results"]] == [other_sale.id]
+
+    def test_pharmacist_stock_permissions(self):
+        pharmacist = baker.make(User)
+        pharmacist.profile.role = Profile.Role.PHARMACIST
+        pharmacist.profile.save()
+        stock = baker.make(Stock, quantity=10, price="150.00")
+        other_med = baker.make(Medicine)
+        url = f"/api/stocks/{stock.id}/"
+
+        self.client.force_authenticate(pharmacist)
+        assert self.client.patch(url, {"quantity": 20}, format="json").status_code == 403
+
+        activate_totp(self.client)
+        assert self.client.delete(url).status_code == 403
+        assert self.client.patch(url, {"medicine": other_med.id}, format="json").status_code == 400
+
+        r = self.client.patch(url, {"quantity": 25, "price": "199.50"}, format="json")
+        assert r.status_code == 200
+        stock.refresh_from_db()
+        assert stock.quantity == 25
+        assert str(stock.price) == "199.50"
+
+    def test_checkout_ok_and_out_of_stock(self):
+        branch = baker.make(PharmacyBranch)
+        med1 = baker.make(Medicine)
+        med2 = baker.make(Medicine)
+        stock1 = baker.make(Stock, pharmacy_branch=branch, medicine=med1, quantity=5, price="120.00")
+        baker.make(Stock, pharmacy_branch=branch, medicine=med2, quantity=0, price="80.00")
+
+        self.client.force_authenticate(self.user)
+
+        r_bad = self.client.post(
+            "/api/sales/checkout/",
+            {
+                "pharmacy_branch": branch.id,
+                "items": [{"medicine": med1.id, "quantity": 2}, {"medicine": med2.id, "quantity": 1}],
+            },
+            format="json",
+        )
+        assert r_bad.status_code == 400
+        stock1.refresh_from_db()
+        assert stock1.quantity == 5
+        assert Sale.objects.count() == 0
+
+        r_ok = self.client.post(
+            "/api/sales/checkout/",
+            {
+                "pharmacy_branch": branch.id,
+                "items": [{"medicine": med1.id, "quantity": 1}, {"medicine": med1.id, "quantity": 2}],
+            },
+            format="json",
+        )
+        assert r_ok.status_code == 201
+        stock1.refresh_from_db()
+        assert stock1.quantity == 2
+        sale = Sale.objects.get(id=r_ok.json()["id"])
+        assert sale.user_id == self.user.id
+        assert sale.items.get().quantity == 3
+
+    def test_excel_and_stats(self):
+        self.client.force_authenticate(self.user)
+        assert self.client.get("/api/sales/generate-excel/").status_code == 403
+
+        self.client.force_authenticate(self.admin)
+        r_excel = self.client.get("/api/sales/generate-excel/")
+        assert r_excel.status_code == 200
+        assert ".xlsx" in r_excel["Content-Disposition"]
+
+        for ep in [
+            "categories", "manufacturers", "medicines", "branches",
+            "branch-photos", "profiles", "stocks", "sales", "sale-items",
+        ]:
+            r = self.client.get(f"/api/{ep}/stats/")
+            assert r.status_code == 200
+            assert "total" in r.json()
+
+    def test_register_creates_client(self):
+        r = self.client.post(
+            "/api/profile/register/",
+            {"username": "pharmacy_client", "password": "secret123"},
+            format="json",
+        )
+        assert r.status_code == 201
+        user = User.objects.get(username="pharmacy_client")
+        assert user.profile.role == Profile.Role.CLIENT
+        assert not user.is_superuser
