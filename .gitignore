@@ -3,3 +3,17 @@ venv/
 __pycache__/
 *.pyc
 db.sqlite3
+media/
+static/
+client/node_modules/
+client/dist/
+client/package-lock.json
+all_code*.txt
+apply_fixes.py
+apply_all.py
+make_history.py
+.idea/
+.vscode/
+.conda/
+redesign_ui.py
+dump_code.py
