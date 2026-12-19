@@ -15,7 +15,7 @@ async function onLogoutButtonClick() {
 </script>
 
 <template>
-  <nav class="navbar navbar-expand-lg navbar-dark pharmacy-nav mb-4 shadow-sm">
+  <nav class="navbar navbar-expand-xl navbar-dark pharmacy-nav mb-4 shadow-sm">
     <div class="container">
       <router-link class="navbar-brand fw-semibold" to="/">Аптека</router-link>
       <button

@@ -26,6 +26,11 @@ const { isAuthenticated } = storeToRefs(profileStore)
         </div>
       </div>
     </main>
+    <footer class="border-top bg-white py-3 mt-auto">
+      <div class="container text-center text-muted small">
+        Информационная система «Аптечная сеть»
+      </div>
+    </footer>
   </div>
 </template>
 
@@ -76,7 +81,7 @@ body {
 .info-box {
   background: #fff;
   border: 1px solid #dee2e6;
-  border-left: 3px solid #243b53;
+  border-left: 4px solid #3b5998;
   border-radius: 8px;
   padding: 12px 16px;
   height: 100%;
